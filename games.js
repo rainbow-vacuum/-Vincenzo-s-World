@@ -3,7 +3,9 @@
 // The mini games menu fills itself from this list: `pic` is a 3:2 picture of the game and `about` is one line about it.
 // `help` is the how-to line on the start card (label, words, color), `again` the button after a win, `prize` a wearable that only winners can put on.
 import { LIAM, CLARA, VINCENZO } from './character.js';
-import { ERIN } from './character.js';
+import { ERIN, POPS, NONNA } from './character.js';
+import { JENNA } from './glam.js';
+import { ready, pick } from './mikes-arcade-games.js';
 export const GAMES = [
   { id: 'jetski', name: 'Jet Ski Joyride', x: 15, z: -30, wall: '#2f9bff', roof: '#ffc93c', trim: '#ffffff', door: '#ff5a36',
     host: { name: 'Uncle Thomas', fur: '#86cdff', skin: '#e3c39b', body: 'star' }, hello: 'Hop on! We are going for a joyride!', pic: './pics/jetski.webp', about: 'Ride with Uncle Thomas. Steer around giant gnomes, jump over hot dogs and grab the stars.', how: 'Climb the tree and open the door.', 
@@ -33,7 +35,7 @@ export const GAMES = [
     host: CLARA, hello: 'Surf’s up! I’m Clara. Grab a board!', pic: './pics/surf.webp', about: 'Surf three big waves with Clara. Jump the sharks, bounce on beach balls and glide through the barrel.', how: 'Climb the tree and open the door.',
     help: [['Jump', 'tap anywhere, or Space'], ['Spin', 'tap again while you are up high'], ['Barrel', 'hold to float up, let go to sink'], ['Seagulls', 'stay down and slide under!', '#b44a00']], again: 'Surf again',
     prize: { kind: 'body', id: 'board', name: 'Surfboard pack', said: 'Clara gave you a surfboard to wear on your back! Find it under Outfits.' }, load: () => import('./surf.js') },
-  { id: 'dig', name: 'Dino Dig', x: 66, z: 0, wall: '#ff9a3d', roof: '#fff1cf', trim: '#6b4226', door: '#2aa79b',
+  { id: 'dig', name: 'Dino Dig with Vincenzo', x: 66, z: 0, wall: '#ff9a3d', roof: '#fff1cf', trim: '#6b4226', door: '#2aa79b',
     host: VINCENZO, hello: 'Hey kid, the GOAT digs dinosaurs too! Grab a brush!', pic: './pics/dig.webp', about: 'Dig up dinosaur bones with Vincenzo, build the skeletons, fill your dino passport with stamps, then ride your dinosaurs.', how: 'Climb the tree and open the door.',
     help: [['Dig', 'rub the sand with your finger'], ['Rocks', 'tap three times to crack them'], ['Build', 'drag each bone to its spot'], ['Passport', 'finish a skeleton to get its stamp', '#8b2f2a']], stick: '', again: 'Back to Dino Valley',
     prize: { kind: 'hat', id: 'rex', name: 'Dino skull', said: 'Vincenzo gave you a dino skull hat! Find it under Hats.' }, load: () => import('./dig.js') },
@@ -41,16 +43,25 @@ export const GAMES = [
     host: ERIN, hello: 'Hi, I’m Erin! Come make a song with the band!', pic: './pics/jam.webp', about: 'Make a song with Erin and the gorilla band on a little plank stage, then use it as your background music.', how: 'Climb the tree and open the door.',
     help: [['Play', 'tap a gorilla to add them'], ['Change', 'tap the button under them'], ['Keep it', 'use your song as your background music', '#b0296b']], again: 'Keep jamming',
     prize: { kind: 'body', id: 'uke', name: 'Little guitar', said: 'Erin gave you a little guitar to wear! Find it under Outfits.' }, load: () => import('./jam.js') },
-  { id: 'pingpong', name: 'Gorilla Ping Pong', x: 51, z: -54, wall: '#12715f', roof: '#ff5a36', trim: '#fff8e4', door: '#ffd23f',
-    host: { name: 'Mike', fur: '#274b9f', hat: 'cap', face: 'shades' }, hello: 'Paddle up! Think you can beat me?', pic: './pics/pingpong.webp', about: 'Play ping pong through your gorilla’s own eyes. Beat two gorillas, then take on Mike in the final.', how: 'Climb the tree and open the door.',
-    help: [['Move', 'slide your finger or mouse, or WASD'], ['Serve', 'tap, or Space'], ['Yellow ring', 'put your paddle there to hit the ball', '#8a5a00'], ['Full bar', 'your next hit is a gorilla smash!', '#b44a00']], again: 'Play again',
-    prize: { kind: 'none', name: 'Champion', said: 'Mike says you are the ping pong champion!' }, load: () => import('./pingpong.js') },
-  { id: 'discduel', name: 'Glow Disc Duel', x: -58, z: -47, wall: '#3a3f8f', roof: '#7dff6a', trim: '#fff6c9', door: '#ff4f5e',
-    host: { name: 'Mike', fur: '#274b9f', hat: 'cap', face: 'shades' }, hello: 'Think you can catch my rocket throw?', pic: './pics/discduel.webp', about: 'Throw a glowing disc past the other gorilla. Bounce it off the sides, lob it over the net and charge up power throws.', how: 'Climb the tree and open the door.',
-    help: [['Run and aim', 'slide your left thumb, or WASD'], ['Throw or dash', 'big button, or Space'], ['Lob', 'small button, or K'], ['Yellow ring', 'stand on it to charge a power throw!', '#8a5a00']], again: 'Play again',
-    prize: { kind: 'none', name: 'Disc champion', said: 'Mike says you are the disc duel champion!' }, load: () => import('./discduel.js') },
-  { id: 'volley', name: 'Power Volleyball', x: -72, z: -21, wall: '#ff7a3c', roof: '#2f7bff', trim: '#ffffff', door: '#ffd21f',
-    host: ERIN, hello: 'Bump, set, SMASH! Want to be on my team?', pic: './pics/volley.webp', about: 'Three gorillas against three! Run up for wild power smashes, tire out five rival teams and win the Forest Cup.', how: 'Climb the tree and open the door.',
-    help: [['Run and aim', 'slide your left thumb, or WASD'], ['Hit or block', 'big button or Space, when the ring turns gold', '#8a5a00'], ['Power smash', 'run first to fill the bar, then hit on gold!', '#b44a00'], ['Dive or tip', 'small button, or K']], again: 'Play again',
-    prize: { kind: 'none', name: 'Forest Cup', said: 'Erin says you are the volleyball champion of the forest!' }, load: () => import('./volley.js') },
+  { id: 'nicosports', name: 'Nico’s World of Sport', x: 51, z: -54, wall: '#ff8a1f', roof: '#25a85c', trim: '#ffffff', door: '#ffd23f',
+    host: { name: 'Dad (Nico)', fur: '#6b4a35', skin: '#e8bd94', hair: 'crop', body: 'jersey' }, hello: 'Welcome to my stadium, champ! What shall we play?', pic: './pics/nicos-sports.webp', about: 'Dad’s own stadium in the treetops, with ping pong, wrestling, power volleyball and disc duel. Win a sport and Nico puts a gold cup on its stand.', how: 'Climb the tree and open the door.',
+    help: [['Look around', 'slide sideways, or tap the arrows'], ['Play', 'tap a sport'], ['Leave', 'takes you from a sport back to the stadium'], ['Gold cup', 'win a sport to put one on its stand', '#8a5a00']], again: 'Back to the stadium',
+    prize: { kind: 'none', name: 'World champion', said: 'Nico says you are the champion of the World of Sport!' }, load: () => import('./nicos-sports.js') }, // the sports are listed in nicos-sports-games.js
+  { id: 'mikesarcade', name: 'Mike’s Treehouse Arcade', x: 71, z: -24, wall: '#3a2560', roof: '#ff3f9e', trim: '#2fc9ff', door: '#ffd23f',
+    host: { name: 'Mike', fur: '#274b9f', hat: 'cap', face: 'shades' }, hello: 'Welcome to my arcade! Every machine is free!', pic: './pics/mikes-arcade.webp', about: 'A room full of arcade machines. Win a game and its cabinet gets a gold star.', how: 'Climb the tree and open the door.',
+    help: [['Look around', 'slide sideways, or tap the arrows'], ['Play', 'tap a machine'], ['Leave', 'takes you from a game back to the room'], ['Gold star', 'win a game to put one on its machine', '#8a5a00']], again: 'Back to the arcade',
+    inside: ready(), pick, // the Mini games menu only says how many machines are finished
+    prize: { kind: 'none', name: 'Arcade champion', said: 'Mike says you are the arcade champion!' }, load: () => import('./mikes-arcade.js') },
+  { id: 'football', name: 'Pops’ Packers Football', x: 24, z: 72, wall: '#203731', roof: '#ffb612', trim: '#ffffff', door: '#ffb612',
+    host: POPS, hello: 'Go Pack Go! I’m Pops. Suit up, kid!', pic: './pics/football.webp', about: 'Old school 8-bit football with Pops. Call the plays for the Green Bay Packers and win the Banana Bowl.', how: 'Climb the tree and open the door.',
+    help: [['Plays', 'tap a card'], ['Pass', 'tap a gorilla, or THROW'], ['Run', 'slide your left thumb, or WASD. TURBO and JUKE'], ['Grabbed', 'TAP fast to break free!', '#b44a00'], ['Defense', 'guess their play to blitz', '#1d6b32']], again: 'Play again',
+    prize: { kind: 'hat', id: 'cheese', name: 'Cheese hat', said: 'Pops gave you a cheese hat! Find it under Hats.' }, load: () => import('./football.js') },
+  { id: 'nonna', name: 'Nonna’s Kitchen', x: 39, z: 59, wall: '#ffd6e6', roof: '#2f9e4f', trim: '#ffffff', door: '#d8402f',
+    host: NONNA, hello: 'Ciao, tesoro! Wash your hands, we are baking!', pic: './pics/nonna.webp', about: 'Bake Italian cookies and pastries with Nonna, then eat them or share them with friends.', how: 'Climb the tree and open the door.',
+    help: [['Add', 'tap the right things for the bowl'], ['Mix', 'rub in circles, or tap Stir'], ['Bake', 'take them out when the line is green', '#16792c'], ['Treats', 'eat one, or share one', '#b0296b']], again: 'Cook again',
+    prize: { kind: 'hat', id: 'cookie', name: 'Giant cookie hat', said: 'Nonna gave you a giant cookie hat! Find it under Hats.' }, load: () => import('./nonna.js') },
+  { id: 'jennastudio', name: 'Jenna’s Style Studio', x: -58, z: -47, wall: '#ff9acb', roof: '#8d4bb8', trim: '#ffffff', door: '#ffc93c',
+    host: JENNA, hello: 'Hi gorgeous! Come in, let’s make you look amazing!', pic: './pics/jenna-studio.webp', about: 'Dress up your own gorilla with Vincenzo’s mom, Jenna. Try hair, makeup, jewelry and nails, get her ideas, then walk the runway in a fashion show.', how: 'Climb the tree and open the door.',
+    help: [['Try it', 'Jenna puts her idea on you'], ['Undo', 'takes it off again'], ['Turn', 'slide your finger over your gorilla'], ['Fashion show', 'wear 6 things that fit the theme for 3 stars', '#8a5a00']], stick: '', again: 'Back to the studio',
+    prize: { kind: 'hat', id: 'gem', name: 'Jenna’s gem crown', said: 'Jenna gave you her gem crown! Find it under Hats.' }, load: () => import('./jenna-studio.js') },
 ];
