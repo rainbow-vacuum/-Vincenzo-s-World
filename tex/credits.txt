@@ -1,0 +1,10 @@
+Photo textures used in Vincenzo's World. All were found online; sizes and colors were adjusted.
+
+path.webp    "forrest_ground_03" from Poly Haven (polyhaven.com), CC0
+planks.webp  "brown_planks_04" from Poly Haven, CC0
+rock.webp    "mossy_rock" from Poly Haven, CC0
+leaves.webp  ash and oak branches, from EZ-Tree by Daniel Greenheck, MIT license (ez-tree-license.txt)
+bark1.webp, bark2.webp  oak and willow bark, from EZ-Tree, MIT license
+grass.webp   from EZ-Tree's demo, MIT license
+islands.webp a picture of islands put together from the palms, bushes, trees and rocks of "island" by StarKnightt
+             (github.com/StarKnightt/island), MIT license (island-license.txt), with sand and leaves from Poly Haven, CC0
