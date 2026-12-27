@@ -2,6 +2,7 @@
 // Everything here is added on top of the map from world.js, so this file can be changed or taken out by itself.
 import * as THREE from './lib/three.module.min.js';
 import { groundY } from './world.js';
+import { Wonders } from './wonders.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), DOWN = V(0, -1, 0), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), g = groundY;
 const PULL = 26, FALL = 17, REACH = 3.6, CATCH = 1.7; // how hard a vine pulls back, gravity in the air, how far a vine swings to each side, how close is close enough to grab it
@@ -55,7 +56,7 @@ export class Ways {
     for (const p of PADS) { const o = new THREE.Group(), y = g(p.x, p.z), skin = new THREE.MeshLambertMaterial({ color: p.tint, emissive: p.tint, emissiveIntensity: .45 }), c = new THREE.Mesh(cap, skin); o.position.set(p.x, y + .42, p.z); o.add(c); const spots = new THREE.MeshBasicMaterial({ color: '#fff6c4', side: THREE.DoubleSide });
       for (let i = 0; i < 8; i++) { const a = i * 2.4, e = i ? .75 + (i % 3) * .3 : 0, d = new THREE.Mesh(dot, spots), h = .735 * Math.sqrt(1 - e * e / 3.0625), n = V(Math.cos(a) * e / 3.0625, h / .54, Math.sin(a) * e / 3.0625).normalize(); d.position.set(Math.cos(a) * e, h, Math.sin(a) * e).addScaledVector(n, .025); d.quaternion.setFromUnitVectors(V(0, 0, 1), n); c.add(d); }
       const rings = [0, 1, 2].map(() => { const q = new THREE.Mesh(ring, new THREE.MeshBasicMaterial({ color: '#fff6c4', transparent: true, opacity: .7, depthWrite: false })); o.add(q); return q; }); scene.add(o); this.pads.push({ ...p, y, c, skin, rings, squash: 0 }); }
-    this.pose(0); }
+    this.pose(0); this.band = null; import('./band.js').then(m => { this.band = new m.Band(scene, world, this, calm); }).catch(e => console.warn('band', e)); this.wonders = null; try { this.wonders = new Wonders(scene, world, this, calm); } catch (e) { console.warn('wonders', e); } }
   nest(scene, world) { const { y, r: R, net, bounce, doors } = NEST, at = (x, y, z) => new THREE.Matrix4().setPosition(x, y, z), wood = ['#c4975a', '#d3a96c', '#b5854c'], twig = ['#8a6a48', '#a9764a', '#6f5236'], ropes = ['#ff7a59', '#ffd23f', '#2fb8a6'];
     const r = world.raise(K => { const mid = (R + net) / 2, w = 2 * R * Math.tan(Math.PI / 12);
       for (let i = 0; i < 12; i++) { const a = (i + .5) * Math.PI / 6; K.block(w, .3, R - net + .3, Math.cos(a) * mid, y - .15 - (i % 2) * .012, Math.sin(a) * mid, wood[i % 3], true, Math.PI / 2 - a); if (i % 2) K.rod(turn(a, 1.3, 6.2), turn(a, mid, y - .3), .16, K.COL.bark2); }
@@ -93,7 +94,8 @@ export class Ways {
     const look = me.look().setY(0).normalize(), aim = look.clone().add(V(-look.z, 0, look.x).multiplyScalar(clamp(me.in.x, -1, 1) * 1.2)).normalize(); // where the player looks, or where the stick points
     if (aim.dot(v.dir) * s < .82) { const keep = Math.max(0, me.v.dot(aim)); v.cool = 1.8; this.stop(me); me.v.copy(aim).multiplyScalar(7.5 + keep * .4).setY(7.5); me.air = 1; me.lock = .35; return; } // not along the line of vines: let go and fly freely
     const to = next ? this.spot(next, next.a - s * .12) : v.l.ends[s > 0 ? 1 : 0].clone(); if (!next && v.l.id === 'clearing' && s > 0) to.y = g(to.x, to.z) + .6; this.fly(me, to, clamp(Math.hypot(to.x - me.p.x, to.z - me.p.z) / 11, .55, 1.05), next); }
-  step(dt, me) { // true while a vine or a launch is moving the player
+  step(dt, me) { const on = this.move(dt, me); try { this.band?.step(dt, me, on); } catch (e) { console.warn('band', e); this.band = null; } try { this.wonders?.step(dt, me, on); } catch (e) { console.warn('wonders', e); this.wonders = null; } return on; } // the glider, bananas and trials live in wonders.js
+  move(dt, me) { // true while a vine or a launch is moving the player
     this.pose(dt); this.wait -= dt; const r = this.ride;
     if (r && this.was.distanceTo(me.p) > 1.5) { this.stop(me); return false; } // the map or a menu has put the player somewhere else
     if (!r) { if (me.held?.zip || me.grounded && this.wait > 0) return false; const p = me.p;
@@ -113,7 +115,7 @@ export class Ways {
     const s = me.look().dot(v.dir) < 0 ? -1 : 1, flat = me.look().setY(0).normalize(), hold = me.p.clone().add(V(0, .62, 0)).addScaledVector(flat, .5); this.rope.set(v.top, hold); me.held = this.rope; me.auto = 'zip'; me.hn.copy(flat).negate(); me.hp.copy(hold);
     if (r.t < .5) { const yaw = Math.atan2(-v.dir.x * this.turn, -v.dir.z * this.turn), d = Math.atan2(Math.sin(yaw - me.yaw), Math.cos(yaw - me.yaw)); me.yaw += d * (1 - Math.exp(-7 * dt)); }
     if (me.in.push) { me.in.push = false; this.leap(me); } this.was.copy(me.p); return true; }
-  chart() { const s = p => `${p.x.toFixed(1)} ${p.z.toFixed(1)}`; return `<circle r="6.2" fill="#c4975a" stroke="#ffd23f" stroke-width="1.4"/><path d="M${(this.chute || [V(), V()]).filter((_, i) => i % 3 === 0).map(s).join('L')}" stroke="#2fb8a6" stroke-width="1.5" fill="none"/>` + LINES.map(l => `<path d="M${s(l.ends[0])}L${s(l.ends[1])}" stroke="#2f8f3a" stroke-width="1.6" fill="none"/>` + l.vines.map(v => `<circle cx="${v.top.x}" cy="${v.top.z}" r="1.5" fill="#8fd14a" stroke="#2f6e3a" stroke-width=".6"/>`).join('')).join('') + this.zips.map(([a, b]) => `<path d="M${s(a)}L${s(b)}" stroke="#2f2a22" stroke-width="1" stroke-dasharray="5 1.5"/>`).join('') + PADS.map(p => `<circle cx="${p.x}" cy="${p.z}" r="2.6" fill="${p.tint}" stroke="#fff" stroke-width="1"/>`).join(''); }
+  chart() { const s = p => `${p.x.toFixed(1)} ${p.z.toFixed(1)}`; return `<circle r="6.2" fill="#c4975a" stroke="#ffd23f" stroke-width="1.4"/><path d="M${(this.chute || [V(), V()]).filter((_, i) => i % 3 === 0).map(s).join('L')}" stroke="#2fb8a6" stroke-width="1.5" fill="none"/>` + LINES.map(l => `<path d="M${s(l.ends[0])}L${s(l.ends[1])}" stroke="#2f8f3a" stroke-width="1.6" fill="none"/>` + l.vines.map(v => `<circle cx="${v.top.x}" cy="${v.top.z}" r="1.5" fill="#8fd14a" stroke="#2f6e3a" stroke-width=".6"/>`).join('')).join('') + this.zips.map(([a, b]) => `<path d="M${s(a)}L${s(b)}" stroke="#2f2a22" stroke-width="1" stroke-dasharray="5 1.5"/>`).join('') + PADS.map(p => `<circle cx="${p.x}" cy="${p.z}" r="2.6" fill="${p.tint}" stroke="#fff" stroke-width="1"/>`).join('') + (this.wonders?.chart() || '') + (this.band?.chart() || ''); }
 }
 
 function vine(long, seed) { // a wavy green rope with leaves, hanging down from its own top

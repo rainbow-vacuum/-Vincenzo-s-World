@@ -1,42 +1,96 @@
-// Jet Ski Joyride: the course and its rules. No drawing in here, so a test can play it by itself.
-export const BEAT = .5, SPEED = 22, STEP = SPEED * BEAT, LANES = [-4, 0, 4], EDGE = 6;
-const G = 38, JUMP = 13.7, SUPER = 18.6, PAD = 19.6, DOCK = 1.1, SECTION = 22;
-// One word for each beat. L log, U spiky urchins, D dock to land on (number = beats long), P log on a dock, J bouncy jellyfish (lane), T tall wall (needs a jellyfish),
-// V low vines (stay down), M drifting duck, R rocks (blocked lanes), s star (lane), sj star up in the air, sk star so high that it takes a super jump, z orange star for super speed (lane), h green star for super jumps (lane)
-const SONG = [
-  '. . . . s2 s2 . L+sj . . L+sj . . . R12+h3 . . R23+s1 . . L+sk .',
-  '. . . R1+s2 . R3+z1 . . L . L+sj . . R13+s2 . L . . R2+s1 . . s2',
-  '. . h2 . D2 . s2 . . U+sk . . R12+s3 . . U . . J2 T+sj . .',
-  '. . . L . L+sj . R23+z1 . . V+s2 . . V+s2 . L . . J1 T+sj . .',
-  '. . . M . s2 M . . D3 . P+sj . . . R13+h2 . L . L+sk . .',
-  '. . . J2 T+sj . . U . . R12+z3 . . R23+s1 . V . L+sj . U . .',
+// Jet Ski Joyride: the courses and the rules. No drawing in here, so a test can play it by itself.
+export const BEAT = .5, SPEED = 22, STEP = SPEED * BEAT, SECTION = 22, FAST = 2.6, HIGH = 6, RAMP = 6, RH = 1.5;
+const G = 38, JUMP = 13.7, SUPER = 18.6, PAD = 19.6, DOCK = 1.1, KICK = .7, WAVE = 8.5, WAVEJ = 16.5, BURN = .4, SHARK = 24.6, CYCLE = 4.4;
+export const TRICKS = { roll: ['Barrel roll', .46, 100], flip: ['Backflip', .56, 150], thomas: ['Uncle Thomas handstand', .64, 200], spin: ['Helicopter', .42, 80] }; // name, seconds, points
+// One word for each beat, joined with + when more happens on one beat. Lanes are 1 2 3 (0 and 4 where the water is wide), halves like 1.5 are fine.
+// Erin's: L log, U spiky urchins, D2 dock to land on (beats long), P candy cane on a dock, J2 bouncy jellyfish, T tall wall (needs a jellyfish), V low vines (stay down), M drifting duck or shark, R12 rocks in lanes,
+// s2 star, sj star in the air, sk star so high it takes a super jump, z1 orange star for super speed, h3 green star for super jumps.
+// New: A ramp (A2 in one lane), B2 buoy gate, W rolling wave, G drawbridge on a timer, F ferry that crosses, I4 island down the middle (beats long), Q5 sky road (beats long), o2 hoop in the air, g2 golden gnome,
+// r1.5 one rock anywhere, c-3 the river bends to there, w4 the river gets that wide (half width), ^5 after a star, hoop or gnome is its height, < and > after L U T V A W put it left or right of an island.
+// Places: 0 lagoon, 1 sunset canyon, 2 neon night, 3 glow cave, 4 harbor, 5 jungle falls.
+export const COURSES = [
+  { id: 'joy', name: 'Joyride Lagoon', blurb: 'Hot dogs, gnomes and a party shark.', places: [0, 0, 1, 1, 2, 2], gold: 6000, silver: 4000,
+    lines: [
+      '. . B2 . s2 s2 . L+sj . . L+sj . B3 . R12+h3 . . R23+s1 . . L+sk .',
+      'A+s2 sa . R1+s2 . R3+z1 . . L . L+sj . . R13+s2 . L . . R2+s1 . . s2',
+      '. . h2 . D2 . s2 B1 . U+sk . B3 R12+s3 . . U . . J2 T+sj . .',
+      'B1 B3 . L . L+sj . R23+z1 . . V+s2 . . V+s2 . L . . J1 T+sj . .',
+      '. . . M . s2 M . . D3 . P+sj . A2 . R13+h2+g2^9.6 . L . L+sk . .',
+      '. . . J2 T+sj . . U . . R12+z3 . . R23+s1 . V . L+sj . U A+s2 o2^4.4' ],
+    say: [[.4, 'Push the stick up to go faster!'], [2, 'Hold on tight, kiddo!'], [4.6, 'Giant hot dog! Jump it!'], [13, 'Who put a gnome out here? Steer around!'], [21, 'Ramp! Hit Trick in the air!'], [23, 'Woo! Flag number one!'], [32, 'Hold Boost when the bar is full!'], [45, 'Jump up on the docks!'], [50, 'Zip between the buoys!'], [61, 'Hit the jellyfish to bounce!'], [75, 'Laundry day! Stay low!'], [90, 'Party shark! Steer around him!'], [111, 'Last stretch! Show off for me!'], [129, 'Big finish! Do a trick!']] },
+  { id: 'falls', name: 'Thunder Falls', blurb: 'A winding canyon, a giant waterfall and a glowing cave.', places: [5, 5, 1, 1, 3, 3, 5, 1, 5], falls: [[78.6, 11, 1.5]], gold: 8300, silver: 5500,
+    lines: [
+      '. . s2 B1 B3 B1 B3 . L+sj . . R2+s1 . . R13+s2 . W W+sj . M . s2',
+      'w10 . I8+s0.5 s0.5+A>+z3.5 L<+o3.5^4.4 s0.5 U<+B3.5 s0.5+R4 R0+s1+B3 L<+L> w10+s1+s3 . w6 A+s2 sa g2^9.6 . L h2 . U+sk .',
+      'w6 w4.2+c0 s2 c-4 L+sj c3 s2 c-3+V c0+s2 c4 L c-4+s2 c0 r2 c3+s2 V c-2 c0+s2 w4.2 w6 . .',
+      '. B2 . R13+s2 . s2 J2 T+sj . . s2 s2 A+s2 s2^=15 o2^=14.6 o2^=3.8 . . . R2+s1 . .',
+      'w5 . r1+s2.6 . r3+s1.4 . V+s2 c0 U c-3 s2 c3 r1.2 c0+V . J2 T+sj . M . s2 .',
+      '. c0 L+sj c4 r2.8 c-3+s2 U c0 W W+sj . R2+z1 . L . R13 U . w5 w6 A+s2 sa',
+      '. . W W+sj W W+sj . D3 . P+sj . . B1 B3 B1 . R12+s3 . M . . .',
+      '. . h2 . U+sk . J2 T+sj . A+s2 . Q7+s2^6.9 s1^6.9 s3^6.9+R13 o2^7.6+R2 s2^6.9+U s2^6.9+R13 z2^6.9 o2^3.5 . . .',
+      'w6 w4.5+c0 c3+s2 L c-3 s2 c2+V c0 w4.5 w6+B2 B1 B3 . L+sj . W W+sj . . A+s2 sa+o2^5 o2^3.2' ],
+    say: [[1, 'Thunder Falls! Stay sharp!'], [3, 'Buoys! Zip between them!'], [15.5, 'Waves! Jump off the top!'], [22.5, 'An island! Pick a side!'], [44.5, 'The canyon! Follow the water!'], [66, 'Do you hear that rumble?'], [76, 'WATERFALL! Do a trick on the way down!'], [88, 'A glow cave! Ooooh, shiny!'], [94, 'Stay under the pointy rocks!'], [131, 'Fresh air! Hop the waves!'], [163, 'Boost up the ramp for the sky road!'], [176, 'Last canyon! You got this!'], [195, 'Giant ramp! Show me a trick!']] },
+  { id: 'harbor', name: 'Neon Harbor', blurb: 'Ferries, drawbridges and the party shark wants a race.', places: [4, 4, 4, 2, 2, 2, 4, 2, 4], shark: [[90, 126]], gold: 8000, silver: 5500,
+    lines: [
+      '. . s2 B2 B1 B3 . L+sj . . W W+sj . F . s1 s3 . R2+s1 . L .',
+      '. B2 . . G . s2 . R13+s2 . L+sj . B1 B3 . . G+s2 . h2 . U+sk .',
+      '. . D2 . s2 . W W+sj . F . R1+s3 . A+s2 . Q6+s1^6.9 s3^6.9+R2 s2^6.9+U o2^7.6+R13 s2^6.9 z2^6.9+g2^9.4 .',
+      'w10 . I7+s3.5 s3.5+L< B0.5+s3.5 s3.5+U< R4+s0.5 B0.5+L> s3.5+R0 w10+s3 . w6 . G+s2 . J2 T+sj . . M . .',
+      '. . . s2 L . s1 R23 . s3 L+sj . R12 s3 . B2 . L+sj . R13+s2 . W',
+      'W+sj . R2+s1 . L . s3 R12 . B2 . U . s2 R23 . L+sj . A+s2 sa+o2^5 . .',
+      '. . G . s2 . F . s2 . G+s2 . B1 B3 B1 . D3 . P+sj . . .',
+      '. J1 T+sj . . V+s2 . V+s2 . U . R12+z3 . L . L+sj R13 . U . h2 .',
+      '. U+sk . B2 B1 B3 . G . . W W+sj . L . R13+s2 . . A+s2 sa+o2^5 o2^6.5 o2^5' ],
+    say: [[1, 'Neon Harbor! Mind the boats!'], [9, 'Ferry waves! Jump off the top!'], [13, 'Here comes the ferry! Go around!'], [24, 'A drawbridge! Wait for the green light!'], [25.5, 'Pull the stick back to slow down!'], [57, 'Boost up the ramp for the pier!'], [66.5, 'Island! Left or right?'], [88, 'Uh oh. Is that a party hat?'], [90.5, 'PARTY SHARK! Push the stick up! GO GO GO!'], [108, 'He wants us at his party! Faster!'], [127, 'We lost him! Ha ha!'], [133, 'Two bridges! Time it right!'], [176, 'The finish! Give it everything!']] },
 ];
-export const SECTIONS = SONG.length, LENGTH = SECTIONS * SECTION * STEP;
-export const checkpoint = i => i * SECTION * STEP;
-export const course = []; export const stars = [];
-SONG.forEach((line, s) => line.split(' ').forEach((word, i) => { const d = (s * SECTION + i) * STEP; for (const w of word.split('+')) { const k = w[0], a = w.slice(1); if (k === '.') continue;
-  if ('szh'.includes(k)) stars.push({ d, kind: k, x: a === 'j' || a === 'k' ? null : LANES[a - 1], y: a === 'k' ? 5.3 : a === 'j' ? (word.includes('T') ? 4.9 : word.includes('P') ? 3.4 : 2.6) : .9, n: stars.length });
-  else if (k === 'R') for (const l of a) course.push({ k, d, x: LANES[l - 1], hw: 1.7, hd: 1.1, h: 9 });
-  else if (k === 'L') course.push({ k, d, x: 0, hw: 9, hd: .3, h: .8 });
-  else if (k === 'P') course.push({ k, d, x: 0, hw: 9, hd: .3, h: DOCK + .8, base: DOCK });
-  else if (k === 'U') course.push({ k, d, x: 0, hw: 9, hd: 1.9, h: .75 });
-  else if (k === 'T') course.push({ k, d, x: 0, hw: 9, hd: .4, h: 3.2 });
-  else if (k === 'V') course.push({ k, d, x: 0, hw: 9, hd: .3, h: 9, low: 2.45 });
-  else if (k === 'M') course.push({ k, d, x: 0, hw: 1.35, hd: 1.1, h: 1.5, sway: 4.2, ph: s + i });
-  else if (k === 'D') course.push({ k, d: d + a * STEP / 2, x: 0, hw: 9, hd: a * STEP / 2, top: DOCK });
-  else if (k === 'J') course.push({ k, d, x: LANES[a - 1], hw: 1.9, hd: 1.3 }); } }));
-course.sort((a, b) => a.d - b.d);
-export const FAST = 2.6, HIGH = 6, touching = (s, o) => Math.abs(o.d - s.d) < 1.8 && Math.abs(s.y + .9 - o.y) < 1.7 && (o.x === null || Math.abs(o.x - s.x) < 1.7);
-export const swayX = (o, d) => o.sway ? Math.sin(d / STEP * .75 + o.ph) * o.sway : o.x;
-export const fresh = d => ({ d, x: 0, vx: 0, y: 0, vy: 0, ground: true, want: 0, crash: null, event: null, fast: -.6, high: 0, rate: 1, power: -1, smash: null }); // fast and high: seconds of super speed and super jumps left
-export function step(s, steer, press, hold, dt) { // moves the jet ski; changes s
-  s.event = s.smash = null; s.fast = Math.max(-.6, s.fast - dt); s.high = Math.max(0, s.high - dt); s.rate += ((s.fast > 0 ? 1.7 : 1) - s.rate) * (1 - Math.exp(-6 * dt)); const tough = s.fast > -.6; // nothing stops the ski during super speed, and for a moment after it
-  s.want = press ? .16 : s.want - dt; s.vx += (steer * 12.5 - s.vx) * (1 - Math.exp(-11 * dt)); s.x += s.vx * dt; if (Math.abs(s.x) > EDGE) { s.x = Math.sign(s.x) * EDGE; s.vx = 0; }
-  s.d += SPEED * s.rate * dt; for (const o of stars) if (o.kind !== 's' && o.n !== s.power && touching(s, o)) { s.power = o.n; if (o.kind === 'z') s.fast = FAST; else s.high = HIGH; s.event = o.kind === 'z' ? 'fast' : 'high'; } if (s.ground && (s.want > 0 || hold)) { s.vy = s.high > 0 ? SUPER : JUMP; s.ground = false; s.want = 0; s.event ||= 'jump'; }
-  if (!s.ground) { s.y += s.vy * dt - G * dt * dt / 2; s.vy -= G * dt; } let floor = 0;
-  for (const o of course) { if (o.d + o.hd + 1 < s.d) continue; if (o.d - o.hd - 1 > s.d) { if (o.d > s.d + 60) break; continue; } if (Math.abs(swayX(o, s.d) - s.x) > o.hw + .7) continue;
-    if (o.k === 'D') { if (Math.abs(o.d - s.d) > o.hd + .4) continue; if (s.y >= o.top - .4 && s.vy <= 6) floor = o.top; else if (s.y < o.top - .4) { if (tough) { floor = o.top; s.y = Math.max(s.y, o.top); s.vy = Math.max(0, s.vy); continue; } s.crash = o; return s; } continue; }
-    if (o.k === 'J') { if (s.y < .5 && Math.abs(o.d - s.d) < o.hd + .5) { s.vy = PAD; s.y = Math.max(s.y, .05); s.ground = false; s.event = 'bounce'; } continue; }
-    if (o.low ? s.y + 1.8 > o.low : s.y < o.h - .1) { if (tough) { s.smash = o; continue; } s.crash = o; return s; } }
-  if (s.y <= floor && s.vy <= 0) { if (!s.ground) s.event ||= 'land'; s.y = floor; s.vy = 0; s.ground = true; } else if (s.ground && s.y > floor + .01) { s.ground = false; s.vy = 0; }
+const smooth = t => t * t * (3 - 2 * t), keyed = (keys, rest) => d => { if (!keys.length) return rest; let i = 0; while (i < keys.length - 1 && keys[i + 1][0] <= d) i++; const a = keys[i], b = keys[i + 1]; return !b || d <= a[0] ? (d < a[0] && !i ? rest + (a[1] - rest) * smooth(Math.max(0, 1 - (a[0] - d) / STEP)) : a[1]) : a[1] + (b[1] - a[1]) * smooth((d - a[0]) / (b[0] - a[0])); };
+export function build(def, hard = false) { // one course, ready to ride. hard: mirrored, faster, fewer flags
+  const mir = hard ? -1 : 1, lane = a => (a - 2) * 4 * mir, course = [], stars = [], cs = [], ws = [], sections = def.lines.length, length = sections * SECTION * STEP, falls = (def.falls || []).map(f => [f[0] * STEP, f[1], f[2] * STEP]);
+  def.lines.forEach((line, s) => { if (line.split(' ').length !== SECTION) throw new Error(`${def.id} line ${s} has ${line.split(' ').length} beats`); line.split(' ').forEach((word, i) => { const d = (s * SECTION + i) * STEP; for (const w of word.split('+')) { if (w[0] === 'c') cs.push([d, +w.slice(1) * mir]); if (w[0] === 'w') ws.push([d, +w.slice(1)]); } }); });
+  const raw = [keyed(cs, 0), keyed(ws, 6), d => { let y = 0; for (const f of falls) y += f[1] * (1 - smooth(Math.max(0, Math.min(1, (d - f[0]) / f[2])))); return y; }], N = Math.ceil(length) + 500, tab = raw.map(f => { const a = new Float32Array(N); for (let i = 0; i < N; i++) a[i] = f(i - 100); return a; }), look = a => d => { const q = Math.max(0, Math.min(N - 2, d + 100)), i = q | 0; return a[i] + (a[i + 1] - a[i]) * (q - i); }, center = look(tab[0]), half = look(tab[1]), level = look(tab[2]);
+  def.lines.forEach((line, s) => line.split(' ').forEach((word, i) => { const d = (s * SECTION + i) * STEP, cen = center(d), base = level(d); for (const w of word.split('+')) { const k = w[0]; let a = w.slice(1); if ('.cw'.includes(k)) continue; const side = a.endsWith('<') ? -1 : a.endsWith('>') ? 1 : 0, part = side ? { x: cen + side * 6.1 * mir, hw: 3.8, part: side * mir } : { x: cen, hw: 99 }; if (side) a = a.slice(0, -1); const add = o => course.push({ k, d, base, ...o });
+    if ('szhog'.includes(k)) { const [l, up] = a.split('^'), air = l === 'j' || l === 'k' || l === 'a'; stars.push({ d, kind: k, x: air ? null : cen + lane(+l), y: up?.[0] === '=' ? +up.slice(1) : base + (up ? +up : l === 'k' ? 5.3 : l === 'a' ? 4.3 : l === 'j' ? (word.includes('T') ? 4.9 : word.includes('P') ? 3.4 : 2.6) : k === 'o' ? 4.2 : .9), n: stars.length }); }
+    else if (k === 'R') for (const l of a) add({ x: cen + lane(+l), hw: 1.7, hd: 1.1, h: 5.5 }); else if (k === 'r') add({ k: 'R', x: cen + lane(+a), hw: 1.7, hd: 1.1, h: 5.5 });
+    else if (k === 'L') add({ ...part, hd: .3, h: .8 }); else if (k === 'P') add({ x: cen, hw: 99, hd: .3, h: DOCK + .8, top: DOCK }); else if (k === 'U') add({ ...part, hd: 1.9, h: .75 }); else if (k === 'T') add({ ...part, hd: .4, h: 3.2 }); else if (k === 'V') add({ ...part, hd: .3, h: 5.6, low: 2.45 });
+    else if (k === 'M') add({ x: cen, hw: 1.35, hd: 1.1, h: 1.5, sway: 4.2 * mir, ph: s + i }); else if (k === 'D') add({ d: d + a * STEP / 2, base: level(d + a * STEP / 2), x: cen, hw: 99, hd: a * STEP / 2, top: DOCK }); else if (k === 'J') add({ x: cen + lane(+a), hw: 1.9, hd: 1.3 });
+    else if (k === 'A') add({ ...(a ? { x: cen + lane(+a), hw: 2.1 } : part), d: d + RAMP / 2, hd: RAMP / 2 }); else if (k === 'B') add({ x: cen + lane(+a), hw: 99, hd: 0 }); else if (k === 'W') add({ ...part, hd: 1.3 }); else if (k === 'G') add({ x: cen, hw: 99, hd: .5, h: 3.4, ph: (s * 7 + i) * .37 % CYCLE });
+    else if (k === 'F') add({ x: cen, hw: 3.2, hd: 2.2, h: 5.5, ph: (s + i) * 1.3, sway: (half(d) - 3.4) * mir }); else if (k === 'I') add({ d: d + a * STEP / 2, x: cen, hw: 2.2, hd: a * STEP / 2 + 3, h: 9 }); else if (k === 'Q') add({ d: d + a * STEP / 2, x: cen, hw: 99, hd: a * STEP / 2, top: 6 }); } }));
+  course.sort((a, b) => a.d - b.d); course.forEach((o, n) => o.n = n);
+  const zones = (def.shark || []).map(z => ({ a: z[0] * STEP, b: z[1] * STEP })), flags = hard ? [0, ...Array.from({ length: sections }, (_, i) => i).filter(i => i && i % 2 === 0)] : Array.from({ length: sections }, (_, i) => i);
+  return { def, id: def.id + (hard ? 'h' : ''), hard, mir, gold: Math.round(def.gold * (hard ? .9 : 1) / 100) * 100, silver: Math.round(def.silver * (hard ? .9 : 1) / 100) * 100, pace: hard ? 1.12 : 1, course, stars, of: stars.filter(o => 'szh'.includes(o.kind)).length, sections, length, falls, zones, center, half, level, flags: flags.map(i => i * SECTION * STEP), place: d => def.places[Math.max(0, Math.min(sections - 1, Math.floor(d / (SECTION * STEP))))], walled: d => half(d) < 5.6 || def.places[Math.max(0, Math.min(sections - 1, Math.floor(d / (SECTION * STEP))))] === 3, say: def.say, par: length / SPEED / (hard ? 1.12 : 1) }; }
+export const touching = (s, o) => Math.abs(o.d - s.d) < 1.8 && (o.kind === 'o' ? Math.abs(s.y + .9 - o.y) < 1.5 && Math.abs(o.x - s.x) < 1.7 : Math.abs(s.y + .9 - o.y) < 1.7 && (o.x === null || Math.abs(o.x - s.x) < 1.7));
+export const posX = (c, o, s) => o.k === 'M' ? o.x + Math.sin(s.d / STEP * .75 + o.ph) * o.sway : o.k === 'F' ? o.x + Math.sin(s.t * .8 + o.ph) * o.sway : o.x; // the duck drifts as you come closer, the ferry crosses on its own clock
+export const bridge = (o, t) => { const p = ((t + o.ph) % CYCLE + CYCLE) % CYCLE; return p < 1.3 ? 0 : p < 1.8 ? (p - 1.3) / .5 : p < 3.9 ? 1 : 1 - (p - 3.9) / .5; }; // how far a drawbridge is open, 0 to 1. Under .55 it is in the way
+export const medal = (c, score) => score >= c.gold ? 3 : score >= c.silver ? 2 : 1;
+export const fresh = (c, d = 0, got) => ({ d, x: c.center(d), vx: 0, y: c.level(d), vy: 0, v: SPEED * c.pace * .8, ground: true, want: 0, jt: 9, crash: null, smash: null, ev: [], fast: -.6, high: 0, power: -1, boost: .34, burn: false, grind: 0, t: 0, tries: 1, score: 0, stars: 0, chain: 0, clean: true, cp: 0, i: 0, j: 0, ramp: null, pop: false, wave: null, trick: null, airN: 0, airPts: 0, last: '', shark: null, done: false, gnome: false, got: got ? got.slice() : new Uint8Array(c.stars.length), keep: null });
+export const copy = s => ({ ...s, got: s.got.slice(), trick: s.trick && { ...s.trick }, ev: [] });
+export function again(c, s) { const k = s.keep, n = fresh(c, c.flags[s.cp], k?.got); n.cp = s.cp; n.t = s.t; n.tries = s.tries + 1; n.score = k ? k.score : 0; n.stars = k ? k.stars : 0; n.gnome = k ? k.gnome : false; n.keep = k; while (n.i < c.course.length && c.course[n.i].d + c.course[n.i].hd + 1 < n.d) n.i++; while (n.j < c.stars.length && c.stars[n.j].d < n.d - 2) n.j++; return n; } // back to the last flag, with what you had there
+const landed = s => { if (s.trick && s.trick.t / s.trick.dur >= .8) finish(s); if (s.trick) { s.trick = null; s.airN = s.airPts = 0; s.last = ''; s.v *= .5; s.boost = Math.max(0, s.boost - .1); s.clean = false; s.chain = 0; s.ev.push(['bail']); } else if (s.airN) { s.score += s.airPts; s.boost = Math.min(1, s.boost + .12 * s.airN); s.ev.push(['stuck', s.airN, s.airPts]); s.airN = s.airPts = 0; s.last = ''; } else s.ev.push(['land']); };
+const finish = s => { const k = s.trick.k, pts = Math.round(TRICKS[k][2] * (k === s.last ? .6 : 1) * (1 + .5 * s.airN)); s.airN++; s.airPts += pts; s.last = k; s.trick = null; s.ev.push(['trick', k, pts]); };
+// moves the jet ski; changes s. inp: steer, lift (-1 to 1), jump (just pressed), hold, boost (held), trick (just pressed). opt.plain: power stars do nothing (for tests)
+export function step(c, s, inp, dt, opt) { const ev = s.ev; ev.length = 0; s.smash = null; s.t += dt; s.jt += dt; s.grind -= dt; s.fast = Math.max(-.6, s.fast - dt); s.high = Math.max(0, s.high - dt); const tough = s.fast > -.6, was = s.d; // nothing stops the ski during super speed, and for a moment after it
+  s.burn = !!inp.boost && s.boost > 0 && s.fast <= 0; if (s.burn) s.boost = Math.max(0, s.boost - BURN * dt); const lift = inp.lift > .35 ? 1 : inp.lift < -.35 ? -1 : 0; let want = SPEED * c.pace * (s.fast > 0 ? 1.7 : s.burn ? 1.55 : lift > 0 ? 1.23 : lift < 0 ? .12 : 1); if (s.grind > 0) want = Math.min(want, 15);
+  s.v += (want - s.v) * (1 - Math.exp(-(want > s.v ? s.burn || s.fast > 0 ? 5 : 2.2 : lift < 0 || s.grind > 0 ? 3.4 : 1.4) * dt)); s.want = inp.jump ? .16 : s.want - dt; s.vx += ((inp.steer || 0) * 12.5 - s.vx) * (1 - Math.exp(-11 * dt)); s.x += s.vx * dt; s.d += s.v * dt;
+  const cen = c.center(s.d), half = c.half(s.d), base = c.level(s.d), out = s.x - cen; if (Math.abs(out) > half) { s.x = cen + Math.sign(out) * half; s.vx = 0; if (c.walled(s.d) && !tough) { if (s.grind <= 0) { ev.push(['scrape', Math.sign(out)]); s.clean = false; s.chain = 0; } s.grind = .25; } }
+  for (; s.j < c.stars.length && c.stars[s.j].d < s.d - 2; s.j++); for (let q = s.j; q < c.stars.length; q++) { const o = c.stars[q]; if (o.d > s.d + 2) break; if (s.got[q] || !touching(s, o)) continue; s.got[q] = 1;
+    if (o.kind === 'o') { s.score += 80; s.boost = Math.min(1, s.boost + .1); ev.push(['hoop', o]); } else if (o.kind === 'g') { s.score += 500; s.gnome = true; ev.push(['gnome', o]); } else { s.stars++; s.score += 50; s.boost = Math.min(1, s.boost + .04); ev.push(['star', o]); if (o.kind !== 's' && !opt?.plain) { if (o.kind === 'z') s.fast = FAST; else s.high = HIGH; ev.push([o.kind === 'z' ? 'fast' : 'high']); } } }
+  if (s.ground && !s.ramp && (s.want > 0 || inp.hold)) { s.vy = s.high > 0 ? SUPER : JUMP; s.ground = false; s.want = 0; s.jt = 0; ev.push(['jump']); } else if (s.ramp && s.want > 0) s.pop = true;
+  if (!s.ground) { s.y += s.vy * dt - G * dt * dt / 2; s.vy -= G * dt; if (inp.trick && !s.trick && s.y - base > .4) { const a = inp.steer || 0, l = inp.lift || 0, k = Math.abs(a) > .5 && Math.abs(a) >= Math.abs(l) ? 'roll' : l > .5 ? 'flip' : l < -.5 ? 'thomas' : 'spin'; s.trick = { k, t: 0, dur: TRICKS[k][1], dir: a < 0 ? -1 : 1 }; ev.push(['go', k]); } }
+  if (s.trick && (s.trick.t += dt) >= s.trick.dur) finish(s);
+  let floor = base, ramp = null; while (s.i < c.course.length && c.course[s.i].d + c.course[s.i].hd + 1 < s.d) s.i++;
+  for (let q = s.i; q < c.course.length; q++) { const o = c.course[q], k = o.k; if (o.d - o.hd - 7 > s.d) break; if (o.d + o.hd + 1 < s.d) continue; const ox = posX(c, o, s), dx = Math.abs(ox - s.x), y = s.y - base;
+    if (k === 'A') { if (dx <= o.hw && s.d >= o.d - o.hd && s.d < o.d + o.hd) { const h = base + RH * ((s.d - o.d + o.hd) / RAMP) ** 2; if (s.y <= h + .3) { floor = h; ramp = o; } } continue; }
+    if (k === 'B') { if (was < o.d && s.d >= o.d) { if (dx < 1.15) { s.chain++; s.score += 60 * Math.min(5, s.chain); s.boost = Math.min(1, s.boost + .07); ev.push(['gate', s.chain]); } else if (dx < 2.7 && y < 1.2 && !tough) { s.v *= .8; s.chain = 0; s.clean = false; ev.push(['bonk', o]); } else if (s.chain) { s.chain = 0; ev.push(['miss']); } } continue; }
+    if (o.d - o.hd - 1 > s.d) continue; if (k === 'I') { if (dx < o.hw + .7) { if (was < o.d - o.hd + .6 && !tough) { s.crash = o; return s; } s.x = ox + (s.x < ox ? -1 : 1) * (o.hw + .7); s.vx = 0; } continue; }
+    if (dx > o.hw + .7) continue; if (k === 'W') { if (s.wave !== o && Math.abs(o.d - s.d) < 1.3 && (s.ground && s.y < base + .1 || s.jt < .15 && y < .8)) { s.wave = o; const big = s.jt < .15 || s.want > 0 || inp.hold; s.vy = big ? WAVEJ : WAVE; s.y = Math.max(s.y, base + .05); s.ground = false; s.want = 0; s.jt = 9; ev.push([big ? 'wavejump' : 'wave']); } continue; }
+    if (k === 'D' || k === 'Q') { if (Math.abs(o.d - s.d) > o.hd + .4) continue; const top = o.base + o.top; if (s.y >= top - .4 && s.vy <= 6) floor = Math.max(floor, top); else if (k === 'D' && s.y < top - .4) { if (tough) { floor = top; s.y = Math.max(s.y, top); s.vy = Math.max(0, s.vy); continue; } s.crash = o; return s; } continue; }
+    if (k === 'J') { if (y < .5 && Math.abs(o.d - s.d) < o.hd + .5) { s.vy = PAD; s.y = Math.max(s.y, base + .05); s.ground = false; ev.push(['bounce']); } continue; }
+    if (k === 'G' && bridge(o, s.t) >= .55) continue; if (y < o.h - .1 && (!o.low || y + 1.8 > o.low)) { if (tough) { s.smash = o; continue; } s.crash = o; return s; }
+ }
+  for (let q = s.i; q < c.course.length; q++) { const o = c.course[q]; if (o.d > s.d) break; if (o.d <= was || !'RMF'.includes(o.k) || tough) continue; const gap = Math.abs(posX(c, o, s) - s.x) - o.hw - .7; if (gap >= 0 && gap < 1.1) { s.score += 40; s.boost = Math.min(1, s.boost + .1); ev.push(['near', o]); } } // a near miss: you shaved past it
+  if (s.ramp && ramp !== s.ramp) { if (!ramp && s.d >= s.ramp.d + s.ramp.hd - .5) { s.vy = KICK * s.v * (s.pop ? 1.15 : 1); s.ground = false; s.jt = 9; ev.push([s.pop ? 'pop' : 'ramp']); } s.pop = false; } s.ramp = ramp && (s.ground || s.y <= floor) ? ramp : null;
+  if (s.ramp) { s.y = floor; s.vy = 0; if (!s.ground) { s.ground = true; landed(s); } } else if (s.y <= floor && s.vy <= 0) { if (!s.ground) landed(s); s.y = floor; s.vy = 0; s.ground = true; } else if (s.ground && s.y > floor + .01) { if (s.y - floor < .1) s.y = floor; else { s.ground = false; s.vy = Math.min(0, (base - c.level(was)) / dt); s.jt = 9; } }
+  const z = c.zones.find(z => s.d >= z.a && s.d < z.b); if (z) { if (s.shark === null) { s.shark = Math.max(z.a, s.d) - 20; ev.push(['shark']); } s.shark += SHARK * c.pace * dt; if (s.shark > s.d - 2.4) { if (tough) s.shark = s.d - 8; else { s.crash = { k: 'X', d: s.d }; return s; } } } else if (s.shark !== null) { s.shark = null; s.score += 300; ev.push(['escaped']); }
+  if (s.cp < c.flags.length - 1 && s.d >= c.flags[s.cp + 1]) { s.cp++; if (s.clean) { s.score += 200; s.boost = Math.min(1, s.boost + .3); } ev.push(['flag', s.cp, s.clean]); s.clean = true; s.keep = { got: s.got.slice(), score: s.score, stars: s.stars, gnome: s.gnome }; }
+  if (s.d >= c.length && !s.done) { s.done = true; const bonus = Math.max(0, Math.round((c.par * 1.15 - s.t) * 30)); s.score += bonus; ev.push(['finish', bonus]); }
   return s; }

@@ -1,0 +1,111 @@
+// Agent Silverback: the world. The lands, the road, and everything that lies on it. No drawing in here, only rules and numbers.
+// Distances are in metres. s is how far along the road something is, x is how far to the side.
+// The road is made one row (2 m) at a time, just ahead of the player, from a queue of pieces. A run is a string of stages:
+// each stage is one land with hazard courses, waves of bad guys, a supply truck and sometimes a boss, and ends at a fork.
+
+export const ROW = 2, CHUNK = 20, FORK = 260, SPLIT = 24;
+const lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rand = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0];
+const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+export const rgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => { v /= 255; return v < .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); }; // a color for a mesh
+
+// things: what grows beside the road, with how often. block: what stands in the way there. puddle: what makes you slip there.
+// sig: the hazard course only this land has. sky, sun, glow: its light. air: what drifts through it.
+export const LANDS = {
+  jungle: { name: 'Jungle Highway', ground: '#4f9e3f', patch: '#458f38', patch2: '#5fae4a', shoulder: '#c9a566', road: '#565b66', line: '#f4f1e2', things: [['palm', 4], ['tree', 4], ['bush', 3], ['fern', 4], ['flower', 2], ['ruin', .25], ['hut', .12]], many: .95, block: 'log', puddle: 'mud', sig: 'logs', sky: ['#ffffff', '#8c9a78', 2.5], sun: ['#fff0d0', 2.2], air: 'pollen', dark: 0 },
+  canyon: { name: 'Red Canyon', ground: '#d98a4e', patch: '#c97a42', patch2: '#e39a5c', shoulder: '#eebf86', road: '#6b5a58', line: '#fff3d6', things: [['cactus', 3], ['rock', 4], ['shrub', 3], ['mesa', .5], ['skull', .3], ['arch', .12]], many: .6, block: 'rock', puddle: 'sand', sig: 'rockfall', sky: ['#fff4e0', '#a8705a', 2.5], sun: ['#ffd9a0', 2.5], air: 'dust', dark: 0 },
+  blossom: { name: 'Blossom Valley', ground: '#8cc26a', patch: '#9ccf79', patch2: '#7fb561', shoulder: '#e9d7b2', road: '#5a5f73', line: '#ffffff', things: [['blossom', 5], ['bush', 2], ['flower', 4], ['lantern', 1], ['pagoda', .18], ['pond', .25]], many: .9, block: 'barrier', puddle: 'oil', sig: 'roadworks', sky: ['#fff6fb', '#9aa88a', 2.6], sun: ['#fff0e0', 2.1], air: 'petal', dark: 0 },
+  snow: { name: 'Frozen Pass', ground: '#e6eff6', patch: '#d3e2ee', patch2: '#f4f9fc', shoulder: '#c3d5e4', road: '#a9c8dc', line: '#5f86a3', things: [['pine', 6], ['rock', 1.5], ['snowman', .5], ['igloo', .2], ['icespike', 1.2]], many: .85, block: 'icerock', puddle: 'icepatch', sig: 'snowballs', ice: true, sky: ['#f4fbff', '#8fa4c0', 2.7], sun: ['#e8f2ff', 1.9], air: 'snow', dark: 0 },
+  night: { name: 'Midnight Jungle', ground: '#1d3f4a', patch: '#193742', patch2: '#22495a', shoulder: '#3d5560', road: '#2b3045', line: '#ffe27a', things: [['palm', 4], ['tree', 4], ['fern', 3], ['lamp', 1.2], ['glowshroom', 2], ['ruin', .2]], many: .9, block: 'log', puddle: 'mud', sig: 'crossing', sky: ['#9fb4ff', '#28304a', 1.9], sun: ['#b9c8ff', 1.2], air: 'firefly', dark: 1 },
+  city: { name: 'Banana City', ground: '#2a2f45', patch: '#262b40', patch2: '#31364f', shoulder: '#6f7488', road: '#32364a', line: '#ffffff', things: [['tower', 3], ['shop', 2], ['lamp', 2], ['billboard', .6], ['hydrant', 1]], many: .9, block: 'crates', puddle: 'oil', sig: 'downtown', sky: ['#c6b8ff', '#2b2848', 1.95], sun: ['#ffb8e0', 1.15], air: 'rain', dark: 1, grid: true },
+  volcano: { name: 'Mount Kaboom', ground: '#3a2a2e', patch: '#33242a', patch2: '#4a3034', shoulder: '#5a4046', road: '#40343a', line: '#ffb347', things: [['lavarock', 4], ['deadtree', 3], ['vent', 1.2], ['lavapool', .8], ['crystal', .8]], many: .7, block: 'lavarock', puddle: 'lava', sig: 'eruption', sky: ['#ffb08a', '#3a1c22', 1.75], sun: ['#ff8a4a', 1.5], air: 'ember', dark: .7 },
+};
+export const WATER = '#2f8fc4', WATER2 = '#54aedb', ORDER = Object.keys(LANDS);
+// how much room a big roadside thing needs
+export const REACH = { palm: 2.4, tree: 2.3, bush: 1.1, fern: .9, flower: .5, ruin: 4.5, hut: 4, cactus: 1.1, rock: 1.6, shrub: .8, mesa: 8, skull: 1.2, arch: 7, blossom: 2.1, lantern: .6, pagoda: 5.5, pond: 4, pine: 1.9, snowman: 1, igloo: 3.2, icespike: 1.2, lamp: .7, glowshroom: .8, tower: 5.2, shop: 4.2, billboard: 3, hydrant: .4, lavarock: 1.7, deadtree: 1.2, vent: 1.5, lavapool: 3.5, crystal: 1.1 };
+
+// ---------- hazard courses: lists of things by how far into the piece (at) and where across the road (f: -1 left edge to 1 right edge) ----------
+export const SLOTS = [-.8, -.4, 0, .4, .8];
+const wall = (at, g0, gl, t, o = {}) => SLOTS.map((f, i) => i >= g0 && i < g0 + gl ? null : { at, f, t, ...o }).filter(Boolean), gapF = (g0, gl) => (SLOTS[g0] + SLOTS[g0 + gl - 1]) / 2;
+const trail = (a0, a1, f0, f1, n) => [...Array(n)].map((_, i) => ({ at: lerp(a0, a1, n > 1 ? i / (n - 1) : 0), f: lerp(f0, f1, n > 1 ? smooth(i / (n - 1)) : 0), t: 'banana' }));
+const PAT = {
+  calm(len, crate) { const out = [], ph = rand(0, 6), amp = rand(.35, .7); for (let at = 14; at < len - 8; at += 9) out.push({ at, f: Math.sin(at * .035 + ph) * amp, t: 'banana' }); if (crate) out.push({ at: len * .6, f: pick([-.5, .5]), t: crate }); return out; },
+  // walls with a gap. slalom: the gap jumps from side to side. shift: it moves over one lane at a time
+  walls(tier, t, len, mode, o) { const out = [], gl = mode === 'shift' && tier >= 2 ? 1 : 2, D = mode === 'slalom' ? [70, 62, 56, 50][tier] : [44, 38, 34, 30][tier]; let g = mode === 'slalom' ? (Math.random() < .5 ? 0 : 5 - gl) : 1 + (Math.random() * 2 | 0), dir = Math.random() < .5 ? 1 : -1, last = null;
+    for (let at = 50; at < len - 24; at += D) { const f = gapF(g, gl); out.push(...wall(at, g, gl, t, o)); out.push(...(last === null ? trail(at - 34, at, f, f, 4) : trail(at - D + 9, at, last, f, 5))); last = f;
+      if (mode === 'slalom') g = g ? 0 : 5 - gl; else { if (g + dir < 0 || g + dir + gl > 5) dir = -dir; g += dir; } } return out; },
+  puddles(tier, t, len) { const out = []; let i = 0; for (let at = 40; at < len - 16; at += [22, 19, 17, 15][tier], i++) { const s = i % 4; out.push({ at, f: SLOTS[[1, 3, 0, 4][s]], t }, { at, f: SLOTS[[3, 1, 3, 1][s]], t: 'banana' }); if (tier > 1 && i % 2) out.push({ at: at + 6, f: SLOTS[2], t }); } return out; },
+  cones(len) { const out = []; for (let i = 0; i < 9; i++) for (const q of [-1, 1]) out.push({ at: 24 + i * 5, f: q * (1 - i * .055), t: 'cone' }); return out; },
+  // a wall right across the road, and a ramp to jump it
+  ramps(tier, t, len) { const out = []; let i = 0; for (let at = 56; at < len - 70; at += 110, i++) { const f = [0, -.4, .4][i % 3]; out.push({ at, f, t: 'ramp' }, ...wall(at + 20, 0, 0, t), ...[8, 14, 20, 26, 32].map((d, j) => ({ at: at + d, f, t: 'banana', air: [1.2, 2.2, 2.7, 2.4, 1.4][j] })), ...trail(at - 30, at - 6, f, f, 3)); for (const q of [-1, 1]) for (let j = 0; j < 4; j++) out.push({ at: at - 16 + j * 4, f: f + q * (.42 - j * .04), t: 'cone' }); } return out; },
+  holes(tier, len) { return PAT.walls(Math.max(0, tier - 1), 'hole', len, 'shift'); },
+};
+// the course that only one land has
+const SIG = {
+  logs(tier, len) { const out = PAT.walls(tier, 'log', len, 'slalom'); for (let at = 80; at < len - 40; at += 62) out.push({ at, f: pick([-.4, 0, .4]), t: 'mud' }); return out; },
+  rockfall(tier, len) { const out = []; let i = 0; for (let at = 56; at < len - 30; at += [48, 42, 37, 33][tier], i++) { out.push({ at, f: 0, t: 'boulder', side: i % 2 ? 1 : -1 }); out.push({ at: at - 14, f: SLOTS[1 + i % 3], t: 'banana' }); if (i % 3 === 2) out.push({ at: at + 16, f: i % 2 ? -.8 : .8, t: 'rock' }); } return out; },
+  roadworks(tier, len) { return [...PAT.cones(len), ...PAT.walls(tier, 'barrier', len, 'shift').map(e => ({ ...e, at: e.at + 30 })), ...[0, 1, 2].map(i => ({ at: len - 20 + i * 5, f: 0, t: 'banana' }))]; },
+  snowballs(tier, len) { const out = []; let g = 1, dir = 1; for (let at = 70; at < len - 30; at += [78, 70, 62, 56][tier]) { out.push(...wall(at, g, 2, 'snowball'), { at: at - 30, f: gapF(g, 2), t: 'banana' }, { at: at - 20, f: gapF(g, 2), t: 'banana' }); if (g + dir < 0 || g + dir + 2 > 5) dir = -dir; g += dir; out.push({ at: at + 30, f: pick([-.8, .8]), t: 'drift' }); } return out; },
+  crossing(tier, len) { return [...PAT.walls(tier, 'log', len * .42, 'shift'), { at: len * .56, t: 'crossing' }, ...trail(len * .44, len * .54, 0, 0, 4), ...PAT.walls(tier, 'log', len * .4, 'slalom').map(e => ({ ...e, at: e.at + len * .58 }))]; },
+  downtown(tier, len) { return [...PAT.puddles(tier, 'oil', len * .3), { at: len * .36, t: 'crossing' }, ...PAT.walls(tier, 'crates', len * .5, 'shift').map(e => ({ ...e, at: e.at + len * .4 })), ...(tier > 0 ? [{ at: len * .97, t: 'crossing' }] : [])]; },
+  eruption(tier, len) { const out = [], seq = [0, 2, 4, 1, 3, 2, 0, 3, 1, 4]; let i = 0; for (let at = 40; at < len - 20; at += [13, 11, 10, 9][tier], i++) { out.push({ at, f: SLOTS[seq[i % 10]], t: 'lavabomb' }); if (i % 3 === 0) out.push({ at: at + 5, f: SLOTS[seq[(i + 5) % 10]], t: 'banana' }); if (i % 5 === 4) out.push({ at: at + 4, f: SLOTS[seq[(i + 2) % 10]], t: 'lava' }); } return out; },
+  river(tier, len) { const out = PAT.walls(tier, 'rock', len * .55, 'slalom'); out.push({ at: len * .6, f: 0, t: 'ramp' }, ...wall(len * .6 + 20, 0, 0, 'croc'), ...[8, 14, 20, 26].map((d, j) => ({ at: len * .6 + d, f: 0, t: 'banana', air: [1.2, 2.2, 2.4, 1.6][j] }))); for (let at = len * .72; at < len - 20; at += 34) out.push({ at, f: pick([-.5, .5]), t: 'whirl' }, { at: at + 8, f: pick([-.3, .3]), t: 'banana' }); return out; },
+};
+const shifted = (list, by) => list.map(e => ({ ...e, at: e.at + by }));
+// who attacks, by how far the player has come. A wave is a list of bad guys
+const WAVES = [[['slasher'], ['bikers'], ['slasher', 'bikers']], [['rhino'], ['slasher', 'slasher'], ['mole'], ['bikers', 'rhino']], [['limo'], ['mole', 'slasher'], ['rhino', 'slasher'], ['chopper'], ['limo', 'bikers']], [['limo', 'slasher'], ['chopper', 'bikers'], ['mole', 'rhino'], ['limo', 'rhino'], ['chopper', 'slasher']]];
+const WET = [[['baron']], [['fizz'], ['baron', 'baron']], [['baron', 'fizz']], [['fizz', 'fizz', 'baron']]];
+
+export class Road {
+  constructor() { Object.assign(this, { rows: [], base: 0, c: 0, w: 7, slope: 0, want: 0, turn: 60, wantW: 7, land: 'jungle', queue: [], piece: null, wait: null, feats: [], items: [], events: [], seen: ['jungle'], hold: null, col: null, dry: 0, n: 0 });
+    this.queue.push({ k: 'road', len: 70, straight: true }); this.plan(0, 'jungle'); }
+  get end() { return this.base + this.rows.length; }
+  other(...not) { let pool = ORDER.filter(l => !this.seen.includes(l) && !not.includes(l)); if (!pool.length) { this.seen = [this.land]; pool = ORDER.filter(l => l !== this.land && !not.includes(l)); } return pick(pool); }
+  wave(tier, wet, at) { const table = wet ? WET : WAVES, t = Math.random() < .3 && tier > 0 ? tier - 1 : tier; return { at, ev: 'wave', list: pick(table[Math.min(t, table.length - 1)]), wet: !!wet }; }
+  // one stage, as a list of pieces. n: which stage of the run. Every sixth stage starts a new lap, with everything a step harder
+  plan(n, land, via) { this.n = n; if (!this.seen.includes(land)) this.seen.push(land); const k = n % 6, lap = n / 6 | 0, tier = Math.min(3, (n >> 1) + (lap ? 1 : 0)), L = LANDS[land], Q = this.queue, B = L.block, sig = (len, o = {}) => ({ k: 'road', len, w: 8, calm: .5, plan: [...SIG[L.sig](tier, len), { at: len * .52, f: pick([-1.14, 1.14]), t: 'gold', land }], ...o, evs: [{ at: 0, ev: 'say', text: { logs: 'Fallen logs! Follow the bananas!', rockfall: 'ROCKFALL! Watch the dust!', roadworks: 'Road works ahead!', snowballs: 'Giant snowballs!', crossing: 'Train crossing ahead!', downtown: 'Downtown! Watch for the tram!', eruption: 'ERUPTION! Dodge the rings!' }[L.sig] }, ...(o.evs || [])] });
+    const road = (len, evs = [], o = {}) => ({ k: 'road', len, plan: PAT.calm(len, o.crate), evs, ...o }), course = (len, mode, o = {}) => ({ k: 'road', len, w: 8, calm: .5, plan: PAT.walls(tier, B, len, mode), ...o });
+    const river = (boss) => { Q.push({ k: 'road', len: 40, w: 4.4, straight: true, evs: [{ at: 0, ev: 'say', text: 'Into the boathouse!' }] }, { k: 'house', len: 24, to: 'water' }, { k: 'water', len: 240, w: 9, plan: PAT.calm(240), evs: [this.wave(tier, true, 60)] }, { k: 'water', len: 300, w: 9, calm: .5, plan: SIG.river(tier, 300), evs: [{ at: 0, ev: 'say', text: 'Rocks and crocs!' }, this.wave(tier, true, 200)] });
+      if (boss) Q.push({ k: 'water', len: 120, w: 10, plan: PAT.calm(120, 'wrench'), evs: [{ at: 0, ev: 'bossnear' }] }, { k: 'boss', kind: 'water', id: 'kraken', w: 11 }, { k: 'water', len: 60, w: 9, straight: true });
+      else Q.push({ k: 'water', len: 220, w: 9, plan: PAT.walls(tier, 'rock', 220, 'shift'), evs: [this.wave(tier, true, 80)] });
+      Q.push({ k: 'water', len: 40, w: 4.4, straight: true }, { k: 'house', len: 24, to: 'road' }); };
+    const intro = (evs = []) => ({ k: 'road', len: n ? 170 : 240, land, first: true, plan: PAT.calm(n ? 170 : 240), evs: [{ at: 10, ev: 'stage', n, land, tier }, ...evs] }), truck = at => ({ at, ev: 'truck' });
+    const fork = (L, R) => Q.push({ k: 'fork', len: FORK, L, R, evs: [{ at: 20, ev: 'fork', L, R }] }), clear = { at: 0, ev: 'clear' }, a = this.other(land), b = this.other(land, a);
+    if (via === 'jump') Q.push({ k: 'bridge', len: 70, straight: true, plan: [{ at: 60, f: 0, t: 'ramp', wide: true }, ...trail(20, 56, 0, 0, 5)], evs: [{ at: 0, ev: 'say', text: 'FULL SPEED! Jump it!' }] }, { k: 'gone', len: 32, straight: true, plan: [8, 16, 24].map((at, j) => ({ at, f: 0, t: 'banana', air: [2.4, 3, 2.4][j] })) }, { k: 'road', len: 300, straight: true, w: 7, plan: [...[...Array(28)].flatMap((_, i) => [{ at: 30 + i * 9, f: -.3, t: 'banana' }, { at: 30 + i * 9, f: .3, t: 'banana' }]), { at: 150, f: 0, t: 'crate' }, { at: 200, f: 0, t: 'wrench' }, { at: 250, f: 0, t: 'crate' }], evs: [{ at: 6, ev: 'secret' }] });
+    if (via === 'river') river(false);
+    if (k === 0) Q.push(intro(n ? [this.wave(tier, 0, 110)] : [{ at: 60, ev: 'tip', id: 'fire' }, this.wave(0, 0, 150)]), course(250, 'shift'), road(230, [truck(10), this.wave(tier, 0, 120)]), { k: 'bridge', len: 130, plan: tier ? PAT.holes(tier, 130) : PAT.calm(130) }, sig(290), road(210, [this.wave(tier, 0, 30)], { crate: 'crate' })), fork({ land: a }, { land: b });
+    if (k === 1) Q.push(intro([this.wave(tier, 0, 100)]), sig(270), road(220, [truck(10), this.wave(tier, 0, 120)]), { k: 'road', len: 250, w: 8, calm: .5, plan: PAT.ramps(tier, B, 250), evs: [{ at: 0, ev: 'say', text: 'Ramps! Jump the walls!' }] }, road(140, [{ at: 0, ev: 'bossnear' }], { crate: 'wrench' }), { k: 'boss', kind: 'road', id: 'rig', w: 9 }, road(90, [], { straight: true })), fork({ land: a }, { land: a, to: 'river' });
+    if (k === 2) Q.push(...(via === 'river' ? [road(140, [{ at: 10, ev: 'stage', n, land, tier }], { land, first: true })] : [intro(), course(250, 'slalom'), road(230, [truck(10), this.wave(tier, 0, 120)]), { k: 'bridge', len: 130, plan: PAT.holes(tier, 130) }]), sig(280), road(210, [this.wave(tier, 0, 30)], { crate: 'crate' })), fork({ land: a, to: 'jump' }, { land: a });
+    if (k === 3) { Q.push(intro(), { k: 'road', len: 230, w: 8, plan: PAT.puddles(tier, L.puddle, 230) }, road(230, [truck(10), this.wave(tier, 0, 120)]), sig(270), road(120, [{ at: 0, ev: 'say', text: 'BRIDGE OUT! Take the river!' }])); river(true); Q.push(road(130, [])); fork({ land: a }, { land: b }); }
+    if (k === 4) Q.push(intro([this.wave(tier, 0, 100)]), sig(280), road(230, [truck(10), this.wave(tier, 0, 120)]), { k: 'bridge', len: 140, plan: PAT.holes(tier, 140) }, { k: 'road', len: 250, w: 8, calm: .5, plan: PAT.ramps(tier, B, 250) }, road(240, [this.wave(tier, 0, 20), this.wave(tier, 0, 150)], { crate: 'wrench' }), sig(230)), fork({ land: a }, { land: b });
+    if (k === 5) Q.push(intro(), course(240, 'slalom'), road(230, [truck(10), this.wave(tier, 0, 120)]), sig(270), road(150, [{ at: 0, ev: 'bossnear' }], { crate: 'crate' }), { k: 'boss', kind: 'road', id: 'sky', w: 9 }, road(90, [], { straight: true })), fork({ land: a }, { land: b });
+    Q[Q.length - 1].evs.unshift(clear); }
+  commit(side) { const f = this.wait, b = side < 0 ? f.L : f.R, last = this.rows[this.rows.length - 1], s = side < 0 ? last.a : last.b, lost = side < 0 ? last.b : last.a; this.wait = null; for (let i = this.rows.length - 1; i >= 0 && this.rows[i].b; i--) this.rows[i].side = side; this.c = s.c; this.w = s.w; this.slope = this.want = 0;
+    this.feats.push({ kind: 'tunnel', s: this.end * ROW - 4, len: 12, x: lost.c, w: lost.w }); this.plan(this.n + 1, b.land, b.to); return b; }
+  release() { const p = this.piece; if (p?.k === 'boss') p.len = p.at + 50; this.hold = null; } // the boss is beaten: the road goes on
+  need(s) { while (this.end * ROW < s) { if (!this.piece) { if (this.wait || !this.queue.length) return; this.piece = this.queue.shift(); this.start(); } this.add(); } }
+  start() { const p = this.piece, s = this.end * ROW; p.at = 0; if (p.land) this.land = p.land; if (p.k === 'boss') { p.len = Infinity; this.hold = p.id; this.events.push({ s: s + 30, ev: 'boss', id: p.id }); }
+    if (p.first) this.feats.push({ kind: 'gate', s: s + 24, len: 4, land: this.land, x0: true }); if (p.k === 'fork') { p.c0 = this.c; p.w0 = this.w; this.feats.push({ kind: 'fork', s, len: FORK, f: p, x: this.c }); }
+    if (p.k === 'house') this.feats.push({ kind: 'house', s, len: p.len, to: p.to, x: this.c }); if (p.k === 'gone') this.feats.push({ kind: 'gap', s, len: p.len, x: this.c, w: this.w }); }
+  add() { const p = this.piece, L = LANDS[this.land], s = this.end * ROW, row = { a: null, b: null, land: this.land, things: [], busy: p.calm === .5 || p.k !== 'road' }; let wet = p.k === 'bridge' || p.k === 'gone';
+    if (p.k === 'fork') { const t = p.at / p.len, d = SPLIT * smooth(t / .6), w = lerp(p.w0, 5.4, smooth(t * 2.5)), k = L.ice ? 'ice' : 'road'; row.a = { c: p.c0 - d, w, k }; row.b = { c: p.c0 + d, w, k }; }
+    else { const water = p.k === 'water' || p.k === 'boss' && p.kind === 'water'; if (p.straight || p.k === 'house') this.want = 0; else if ((this.turn -= ROW) < 0) { this.turn = rand(26, 70); this.want = pick([-1, 1, -.5, .5, 0]) * (water ? .28 : .26) * clamp(s / 500, .4, 1) * (p.calm || (p.k === 'boss' ? .45 : 1)); this.wantW = water ? rand(7, 9.5) : rand(6, 8); }
+      this.slope += (this.want - this.slope) * .11; this.c += this.slope * ROW; const w = p.k === 'house' ? 4.4 : p.k === 'gone' ? this.w : p.w || (p.k === 'bridge' ? 6 : this.wantW); this.w += clamp(w - this.w, -.28, .28);
+      let k = p.k === 'boss' ? (water ? 'water' : 'road') : p.k; if (k === 'road' && L.ice) k = 'ice'; if (k === 'house') k = (p.at < p.len / 2) === (p.to === 'water') ? 'road' : 'water'; row.a = { c: this.c, w: this.w, k }; }
+    // the colors of the ground blend from one land into the next
+    const to = { g: wet ? WATER : L.ground, p: wet ? WATER2 : L.patch, p2: wet ? WATER : L.patch2, h: wet ? WATER : L.shoulder, r: L.road, n: L.line }, C = this.col ||= Object.fromEntries(Object.entries(to).map(([k, v]) => [k, rgb(v)])), fast = wet || this.dry > 0; if (wet) this.dry = 10; else if (this.dry > 0) this.dry--;
+    for (const k in to) { const t = rgb(to[k]), c = C[k], q = fast ? .4 : .12; for (let i = 0; i < 3; i++) c[i] += (t[i] - c[i]) * q; row[k] = c.slice(); } row.wet = wet || this.dry > 4;
+    // what grows and stands beside the road
+    if (!row.wet) { const mid = row.b ? (row.a.c + row.b.c) / 2 : row.a.c, free = (x, r) => (!row.a || Math.abs(x - row.a.c) > row.a.w + r + 2.6) && (!row.b || Math.abs(x - row.b.c) > row.b.w + r + 2.6), total = L.things.reduce((n, t) => n + t[1], 0);
+      if (L.grid && !row.b) { if ((this.end & 3) === 0) for (const q of [-1, 1]) { const t = pick(['tower', 'tower', 'shop']); row.things.push({ t, x: row.a.c + q * (row.a.w + 3.4 + REACH[t]), z: 0, k: rand(.9, 1.15), r: q > 0 ? 0 : Math.PI, v: Math.random() }); } if ((this.end & 7) === 2) for (const q of [-1, 1]) row.things.push({ t: 'lamp', x: row.a.c + q * (row.a.w + 2), z: 0, k: 1, r: 0, v: 0 }); if ((this.end % 20) === 9) row.things.push({ t: 'billboard', x: row.a.c + pick([-1, 1]) * (row.a.w + 24), z: 0, k: 1.2, r: 0, v: Math.random() }); }
+      else for (let i = 0; i < 4; i++) if (Math.random() < L.many) { let n = Math.random() * total, t = L.things[0][0]; for (const [name, wgt] of L.things) { if ((n -= wgt) < 0) { t = name; break; } } const k = rand(.75, 1.25), x = mid + rand(-58, 58) * (i < 2 ? .5 : 1); if (free(x, REACH[t] * k)) row.things.push({ t, x, z: rand(0, ROW), k, r: rand(0, 6.28), v: Math.random() }); } }
+    // what lies on the road here, and what happens here
+    const mark = (x, f) => row.a.c + f * (row.a.w - 1.25);
+    if (p.plan) for (const e of p.plan) if (e.at >= p.at && e.at < p.at + ROW) { if (e.t === 'crossing') this.feats.push({ kind: 'crossing', s: s + 1, len: 8, x: row.a.c, w: row.a.w, land: this.land }); else this.items.push({ ...e, s: s + e.at - p.at, x: mark(0, e.f), w: row.a.w, c: row.a.c }); }
+    if (p.evs) for (const e of p.evs) if (e.at >= p.at && e.at < p.at + ROW) this.events.push({ ...e, s });
+    this.rows.push(row); p.at += ROW; if (p.at >= p.len) { if (p.k === 'fork') this.wait = p; this.piece = null; } }
+  row(s) { return this.rows[clamp(Math.floor(s / ROW) - this.base, 0, this.rows.length - 1)]; }
+  strip(s, x) { // the strip of road nearest to x
+    const f = s / ROW - this.base, i = clamp(Math.floor(f), 0, this.rows.length - 1), A = this.rows[i], B = this.rows[Math.min(i + 1, this.rows.length - 1)], t = clamp(f - i, 0, 1); let q = A.a, n = B.a; if (A.b && Math.abs(A.b.c - x) < Math.abs(A.a.c - x)) { q = A.b; n = B.b || B.a; } if (Math.abs(n.c - q.c) > 6) n = q;
+    return { c: lerp(q.c, n.c, t), w: lerp(q.w, n.w, t), k: q.k, slope: (n.c - q.c) / ROW }; }
+  drop(s) { while (this.rows.length > CHUNK + 2 && (this.base + CHUNK) * ROW < s) { this.rows.splice(0, CHUNK); this.base += CHUNK; } if (this.feats.length && this.feats[0].s + (this.feats[0].len || 0) < s - 60) this.feats = this.feats.filter(f => f.s + (f.len || 0) > s - 60); }
+}
